@@ -131,7 +131,7 @@ h2 {
   opacity: calc((var(--z) - .6) * 3);
 }
 
-.tile:hover, .tile:focus-visible { outline: 1vw solid #fff; outline-offset: 0; }
+.tile:hover, .tile:focus-visible { outline: 1vw solid #fff; outline-offset: 0; overflow: hidden; }
 
 .screen {
   display: flex;
