@@ -4,7 +4,10 @@ const osdText = osd.querySelector('[data-osd]');
 const remote = document.querySelector('.remote');
 const guide = document.querySelector('.guide');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const intro = setupIntro(channels[0]);
+const coarse = matchMedia('(pointer: coarse)');
+/* The element that scrolls the channels: see the touch screen rule in style.css. */
+const scroller = () => (coarse.matches ? document.querySelector('main') : document.scrollingElement);
+const intro = setupIntro(channels[0], scroller);
 const pad = (n) => String(n).padStart(2, '0');
 
 let current = -1;
@@ -12,6 +15,7 @@ let osdTimer;
 
 /* Channel that a running slide is heading to. */
 let goal = null;
+let goalTop = 0;
 let goalTimer;
 let slide;
 
@@ -149,7 +153,7 @@ function setChrome(element, channel) {
 /* During a slide two channels are on screen, so each fixed element takes the colours of the one behind it. */
 function paintChrome() {
   for (const element of [osd, remote]) {
-    const y = scrollY + element.offsetTop + element.offsetHeight / 2;
+    const y = scroller().scrollTop + element.offsetTop + element.offsetHeight / 2;
     setChrome(element, channels.findLast((c) => c.offsetTop <= y) ?? channels[0]);
   }
 }
@@ -173,7 +177,7 @@ function activate(index) {
 }
 
 function jump(index, top = channels[index].offsetTop) {
-  scrollTo({ top, behavior: 'instant' });
+  scroller().scrollTo({ top, behavior: 'instant' });
   activate(index);
   paintChrome();
 }
@@ -186,25 +190,26 @@ function endSlide() {
 /* A neighbour slides in by scrolling. A distant channel slides in once, without the ones between. */
 function tune(index, top = channels[index]?.offsetTop) {
   if (!channels[index]) return;
-  const distance = Math.abs(top - scrollY);
+  const distance = Math.abs(top - scroller().scrollTop);
   if (calm.matches || distance < 2) return jump(index, top);
-  if (distance <= Math.max(innerHeight, channels[current].offsetHeight) + 2) {
+  if (distance <= Math.max(scroller().clientHeight, channels[current].offsetHeight) + 2) {
     goal = index;
+    goalTop = top;
     clearTimeout(goalTimer);
     goalTimer = setTimeout(endSlide, 1200);
-    scrollTo({ top, behavior: 'smooth' });
+    scroller().scrollTo({ top, behavior: 'smooth' });
     return;
   }
   if (!document.startViewTransition) return jump(index, top);
   const root = document.documentElement;
-  root.dataset.slide = top > scrollY ? 'down' : 'up';
+  root.dataset.slide = top > scroller().scrollTop ? 'down' : 'up';
   const transition = document.startViewTransition(() => jump(index, top));
   slide = transition;
   transition.ready.catch(() => {});
   transition.finished.finally(() => { if (slide === transition) delete root.dataset.slide; });
 }
 
-const lowerEdge = (index) => channels[index].offsetTop + channels[index].offsetHeight - innerHeight;
+const lowerEdge = (index) => channels[index].offsetTop + channels[index].offsetHeight - scroller().clientHeight;
 
 /* The intro has two stops, the blue screen and the wall, before the next channel. */
 function step(direction, fromEdge = false) {
@@ -242,7 +247,7 @@ function typeDigit(key) {
 
 addEventListener('keydown', (event) => {
   if (guide.open || event.ctrlKey || event.metaKey || event.altKey) return;
-  const tall = current > 0 && channels[current].offsetHeight > innerHeight + 4;
+  const tall = current > 0 && channels[current].offsetHeight > scroller().clientHeight + 4;
   const { key } = event;
   if (/^\d$/.test(key)) typeDigit(key);
   else if ((key === 'ArrowDown' || key === 'PageDown') && !tall) step(1);
@@ -274,7 +279,7 @@ addEventListener('wheel', (event) => {
   const box = channels[current].getBoundingClientRect();
   const down = event.deltaY > 0;
   const target = channels[current + (down ? 1 : -1)];
-  if (down ? box.bottom > innerHeight + 2 : box.top < -2) {
+  if (down ? box.bottom > scroller().clientHeight + 2 : box.top < -2) {
     wheelFree = now;
     return;
   }
@@ -302,22 +307,29 @@ addEventListener('touchmove', (event) => {
   const x = event.touches[0].clientX - touch.x;
   const y = event.touches[0].clientY - touch.y;
   const down = y < 0;
-  // The first move decides who scrolls: the browser ignores a cancel once its own scroll has begun.
   if (!touch.taken) {
+    // A finger trembles on the spot before it moves.
+    if (Math.hypot(x, y) < 6) return;
     const box = channels[current].getBoundingClientRect();
-    const inside = current > 0 && (down ? box.bottom > innerHeight + 2 : box.top < -2);
-    const end = down ? current === channels.length - 1 : scrollY < 2;
-    if (!event.cancelable || Math.abs(x) >= Math.abs(y) || (goal === null && (inside || end))) {
+    const inside = current > 0 && (down ? box.bottom > scroller().clientHeight + 2 : box.top < -2);
+    const end = down ? current === channels.length - 1 : scroller().scrollTop < 2;
+    if (Math.abs(x) >= Math.abs(y) || (goal === null && (inside || end))) {
       touch = null;
       return;
     }
     touch.taken = true;
   }
-  event.preventDefault();
+  if (event.cancelable) event.preventDefault();
   if (touch.done || Math.abs(y) < SWIPE) return;
   touch.done = true;
   if (goal === null) step(down ? 1 : -1, true);
 }, { passive: false });
+
+/* A channel longer than the screen scrolls inside before a swipe leaves it. */
+const sizes = new ResizeObserver(() => {
+  channels.forEach((c, i) => c.classList.toggle('tall', i > 0 && c.offsetHeight > scroller().clientHeight + 2));
+});
+channels.forEach((c) => sizes.observe(c));
 
 /* Guide */
 
@@ -396,9 +408,14 @@ const start = Math.max(0, channels.findIndex((c) => `#${c.id}` === location.hash
 activate(start);
 channels.forEach((c) => observer.observe(c));
 paintChrome();
-addEventListener('scroll', paintChrome, { passive: true });
+// Scroll events of an element do not bubble, so they are caught on the way down.
+addEventListener('scroll', () => {
+  paintChrome();
+  // Safari before 26 has no scrollend event.
+  if (goal !== null && Math.abs(scroller().scrollTop - goalTop) < 2) endSlide();
+}, { passive: true, capture: true });
 addEventListener('resize', paintChrome);
-addEventListener('scrollend', endSlide);
+addEventListener('scrollend', (event) => { if (!event.target.closest?.('.track')) endSlide(); }, { capture: true });
 
 document.addEventListener('click', (event) => {
   const link = event.target.closest('a[href^="#"]');

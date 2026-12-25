@@ -1,14 +1,14 @@
 /* The first channel: a camera that pulls back from the blue screen to a wall of works,
    and a line raster that draws those works behind the name. */
 
-function setupIntro(intro) {
+function setupIntro(intro, scroller) {
   const wall = intro.querySelector('.wall');
   const tiles = [...wall.querySelectorAll('.tile')];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const native = CSS.supports('animation-timeline: view()');
-  const travel = () => intro.offsetHeight - innerHeight;
+  const travel = () => intro.offsetHeight - scroller().clientHeight;
   const progress = () => Math.min(1, Math.max(0, -intro.getBoundingClientRect().top / travel()));
-  const pull = (z) => scrollTo({ top: intro.offsetTop + travel() * z, behavior: calm ? 'instant' : 'smooth' });
+  const pull = (z) => scroller().scrollTo({ top: intro.offsetTop + travel() * z, behavior: calm ? 'instant' : 'smooth' });
   let open = null;
 
   // Tiles outside the view at the start must not take keyboard focus until the wall is visible.
@@ -23,7 +23,7 @@ function setupIntro(intro) {
     }
   }
 
-  addEventListener('scroll', update, { passive: true });
+  addEventListener('scroll', update, { passive: true, capture: true });
   addEventListener('resize', update);
   update();
   intro.querySelector('.more a').addEventListener('click', (event) => {
@@ -163,7 +163,7 @@ void main() {
   }
 
   document.addEventListener('visibilitychange', plan);
-  addEventListener('scroll', () => { const near = progress() < .5; if (near !== visible) { visible = near; plan(); } }, { passive: true });
+  addEventListener('scroll', () => { const near = progress() < .5; if (near !== visible) { visible = near; plan(); } }, { passive: true, capture: true });
   addEventListener('resize', () => { if (!frame) draw(0); });
 
   if (gl) { build(); texture(0).then((first) => { from = first; caption(); draw(0); plan(); texture(1); }); }
