@@ -1,0 +1,552 @@
+@font-face {
+  font-family: Archivo;
+  src: url(fonts/archivo.woff2) format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+:root {
+  --pad: clamp(1.25rem, 4vw, 4rem);
+  --ease: cubic-bezier(.16, 1, .3, 1);
+  --chrome: #fff;
+  --chrome-bg: #1f2bff;
+}
+
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+
+html {
+  scroll-snap-type: y mandatory;
+  background: var(--chrome-bg);
+  scrollbar-color: var(--chrome) var(--chrome-bg);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font: 400 1.0625rem/1.5 Archivo, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 3px; }
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+/* Channels */
+
+.channel {
+  min-height: 100vh;
+  min-height: 100svh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  background: var(--bg);
+  color: var(--fg);
+  padding: var(--pad);
+  padding-bottom: calc(var(--pad) + 3.5rem);
+  display: grid;
+  grid-template-columns: minmax(17rem, 3fr) 7fr;
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: center;
+  overflow: hidden;
+}
+
+.channel:focus { outline: none; }
+
+.copy { align-self: end; max-width: 26rem; }
+
+h2 {
+  font-size: clamp(2.5rem, 5vw, 5rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: .9;
+  letter-spacing: -.015em;
+  margin-bottom: 1.25rem;
+  text-wrap: balance;
+}
+
+.copy p + p { margin-top: 1rem; }
+.tools { font-weight: 650; }
+
+/* Intro: the blue screen is one of the screens on a wall, and scrolling pulls the camera back.
+   --z is 0 when the blue screen fills the view and 1 when the whole wall is visible.
+   Snapping lets a channel taller than the view scroll freely inside. */
+
+@property --z { syntax: "<number>"; inherits: true; initial-value: 0; }
+
+.intro {
+  position: relative;
+  display: block;
+  height: 220svh;
+  padding: 0;
+  overflow: visible;
+  background: #2a2d36;
+  view-timeline: --intro block;
+}
+
+.intro .end { position: absolute; bottom: 0; height: 100svh; }
+.view { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+
+.wall {
+  --near: 1;
+  --far: .32;
+  --gap: 2.2vw;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template: 100% / repeat(3, 100vw);
+  gap: var(--gap);
+  justify-content: center;
+  align-items: center;
+  transform: scale(calc(var(--near) * pow(var(--far) / var(--near), var(--z))));
+}
+
+.column { display: grid; gap: var(--gap); }
+.tile, .screen { --radius: 2vw; position: relative; width: 100vw; height: 100svh; border-radius: var(--radius); overflow: hidden; }
+.tile { display: block; overflow: visible; }
+.tile.tall { display: none; }
+.tile img { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: cover; object-position: top; }
+
+/* The label has the colour of the wall and reaches past the picture, so no edge of the picture shows around it. */
+.tile span {
+  position: absolute;
+  left: -6px;
+  bottom: -6px;
+  padding: .35em .7em;
+  border-top-right-radius: 1.4vw;
+  background: #2a2d36;
+  font-size: 3.4vw;
+  font-weight: 700;
+  font-stretch: 80%;
+  line-height: 1.2;
+  opacity: calc((var(--z) - .6) * 3);
+}
+
+.tile:hover, .tile:focus-visible { outline: 1vw solid #fff; outline-offset: 0; }
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 1.5rem;
+  padding: var(--pad);
+  background: var(--bg);
+  /* Square while it fills the view, round once it is one of the pictures. */
+  border-radius: calc(var(--radius) * min(1, var(--z) * 5));
+}
+
+.screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.screen > :not(canvas) { position: relative; }
+
+.name {
+  margin-left: -.04em;
+  font-size: 13.4vw;
+  font-weight: 750;
+  font-stretch: 78%;
+  line-height: .8;
+  letter-spacing: -.025em;
+  white-space: nowrap;
+}
+
+.intro-foot {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: .75rem 2rem;
+}
+
+.intro-foot .lede { grid-column: 1 / -1; }
+.more a { text-decoration: none; }
+.more a:hover kbd { background: var(--fg); color: var(--bg); }
+kbd { display: inline-grid; place-items: center; box-sizing: border-box; width: 1.6em; height: 1.6em; margin: 0 .15em; padding-bottom: .22em; border: 1px solid; border-radius: 4px; font: inherit; line-height: 1; vertical-align: middle; }
+.now { justify-self: end; font-weight: 650; }
+.now span, .tile b { font-variant-numeric: tabular-nums; }
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .wall { animation: pull linear both; animation-timeline: --intro; animation-range: contain 0% contain 100%; }
+  }
+}
+
+@keyframes pull { to { --z: 1; } }
+
+/* The wall fills the view, so the number and the remote would cover the works on it. */
+.at-intro :is(.remote button, .osd:not(.big)) { visibility: hidden; }
+.at-intro .remote { background: none; }
+
+/* The contact link stays on screen, except where the channel itself already shows one. */
+.at-intro:not(.wall-open) .remote .solid, .at-contact .remote .solid { visibility: hidden; }
+.at-intro .remote .solid { background: #1f2bff; color: #fff; box-shadow: 0 0 0 3px #fff; }
+
+.lede { font-size: clamp(1.375rem, 2.2vw, 2rem); font-weight: 500; line-height: 1.2; }
+
+/* Services */
+
+.services { grid-template-rows: 1fr auto; }
+.services ul { list-style: none; padding: 0; }
+.offers { align-self: end; }
+
+.stack {
+  grid-column: 1 / -1;
+  order: -1;
+  align-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .1em .75em;
+  max-width: 22em;
+  font-size: clamp(1.5rem, min(3.6vw, 6svh), 4.5rem);
+  font-weight: 750;
+  font-stretch: 75%;
+  line-height: 1.1;
+}
+
+.offers li {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: .25rem 2rem;
+  padding: 1.1rem 0;
+  border-top: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.offers li:last-child { padding-bottom: 0; }
+
+h3 {
+  font-size: clamp(1.75rem, 3.4vw, 3.5rem);
+  font-weight: 750;
+  font-stretch: 75%;
+  line-height: 1;
+  letter-spacing: -.01em;
+}
+
+@media (max-height: 760px) {
+  .offers li { padding: .7rem 0; }
+  .stack { max-width: 48em; font-size: 1.5rem; }
+}
+
+/* Contact */
+
+.contact {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+}
+
+.contact h2 {
+  max-width: 8em;
+  margin: 0 0 2rem -.03em;
+  font-size: min(13vw, 25svh);
+  line-height: .85;
+}
+
+.contact-foot {
+  display: grid;
+  grid-template-columns: minmax(16rem, 3fr) 5fr;
+  gap: 2rem clamp(1.5rem, 6vw, 7rem);
+  align-items: end;
+}
+
+.contact .lede { max-width: 24rem; }
+.contacts { list-style: none; padding: 0; }
+.contacts li { border-top: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+
+.contacts a {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: baseline;
+  padding: .6rem 0;
+  text-decoration: none;
+}
+
+.contacts b {
+  font-size: clamp(1.25rem, 2vw, 1.875rem);
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.contacts a:hover b { text-decoration: underline; text-decoration-thickness: 3px; }
+
+/* Media */
+
+.media { min-width: 0; }
+
+.media figure {
+  aspect-ratio: 16 / 10;
+  max-height: calc(100svh - 2 * var(--pad) - 7.5rem);
+  max-width: 100%;
+  margin-left: auto;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.media[data-ratio="video"] figure { aspect-ratio: 1680 / 972; }
+.media figure + figure { display: none; }
+.media img, .media video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+
+/* Slider: a native horizontal scroller, so touch swiping needs no script */
+
+.slider { position: relative; }
+
+.track {
+  display: flex;
+  gap: 12px;
+  aspect-ratio: 16 / 10;
+  max-height: calc(100svh - 2 * var(--pad) - 7.5rem);
+  border-radius: 10px;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track::-webkit-scrollbar { display: none; }
+.media[data-ratio="video"] .track { aspect-ratio: 1680 / 972; }
+.track.dragging { scroll-snap-type: none; cursor: grabbing; user-select: none; }
+
+.media .track figure {
+  display: block;
+  flex: 0 0 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  aspect-ratio: auto;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.arrow {
+  position: absolute;
+  top: calc(50% - 1.5rem);
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #000;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  transition: scale .2s var(--ease), opacity .2s;
+}
+
+/* The screenshots of this section are black. */
+#arc-volume .arrow { background: #fff; color: #000; }
+
+.arrow svg { width: 1.75rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.arrow:disabled { opacity: 0; pointer-events: none; }
+.arrow:focus-visible { outline-color: var(--fg); }
+.arrow.prev { left: -1.5rem; }
+.arrow.next { right: -1.5rem; }
+
+@media (hover: hover) {
+  .track { cursor: grab; }
+  .arrow:hover { scale: 1.1; }
+}
+
+.frames { --x: .9rem; display: flex; flex-wrap: wrap; margin: .5rem calc(-1 * var(--x)) 0; justify-content: flex-end; }
+
+.frames button {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0 var(--x);
+  font-weight: 600;
+}
+
+.frames button::after { content: ""; position: absolute; inset: auto var(--x) .3rem; height: 3px; background: currentColor; opacity: 0; }
+.frames button:hover::after { opacity: .4; }
+.frames button[aria-pressed="true"]::after { opacity: 1; }
+
+/* On-screen channel number */
+
+.osd {
+  position: fixed;
+  z-index: 2;
+  top: calc(var(--pad) * .6);
+  right: var(--pad);
+  color: var(--chrome);
+  font-weight: 800;
+  font-stretch: 75%;
+  font-size: 1.75rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.osd span { display: block; transform-origin: 100% 0; transition: scale .5s var(--ease); }
+.osd.big span { scale: 3.6; transition-duration: 0s; }
+.osd.big { text-shadow: 0 0 .5em var(--chrome-bg); }
+
+/* Remote */
+
+.remote {
+  position: fixed;
+  z-index: 2;
+  left: calc(var(--pad) - .75rem);
+  right: var(--pad);
+  bottom: max(.9rem, env(safe-area-inset-bottom));
+  display: flex;
+  color: var(--chrome);
+  pointer-events: none;
+}
+
+.remote button {
+  pointer-events: auto;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 .75rem;
+  border-radius: 6px;
+  font-weight: 650;
+}
+
+.remote button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.remote button:disabled { opacity: .35; cursor: default; background: none; }
+
+.solid {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border-radius: 6px;
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.solid:hover { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .2em; }
+.remote .solid { margin-left: auto; background: var(--chrome); color: var(--chrome-bg); outline-color: var(--chrome); pointer-events: auto; }
+
+/* Guide with every channel */
+
+.guide {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  padding: var(--pad);
+  background: #0d0f1c;
+  color: #fff;
+  overscroll-behavior: contain;
+}
+
+.guide form { display: flex; justify-content: flex-end; margin-bottom: 1rem; }
+.guide form button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid; border-radius: 6px; font-weight: 650; }
+
+.guide ol {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 2rem 1.5rem;
+}
+
+.guide li a { display: block; text-decoration: none; }
+
+.guide .thumb {
+  display: block;
+  aspect-ratio: 16 / 10;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.guide .thumb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; transition: scale .5s var(--ease); }
+.guide a:hover img { scale: 1.03; }
+.guide .thumb b { display: grid; place-items: center; height: 100%; color: var(--fg); font-size: 5rem; font-weight: 800; font-stretch: 75%; }
+.guide .label { display: flex; gap: .75rem; margin-top: .6rem; font-weight: 650; }
+.guide .label span { font-variant-numeric: tabular-nums; }
+
+/* Motion */
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-group(shot) { animation-duration: .45s; animation-timing-function: var(--ease); }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .25s; }
+
+  /* Slide to a distant channel. The number and the remote move with it, so they never cross a foreign colour. */
+  [data-slide]::view-transition-old(root), [data-slide]::view-transition-new(root) {
+    animation: slide-out .6s cubic-bezier(.65, 0, .2, 1) both;
+    mix-blend-mode: normal;
+  }
+  [data-slide]::view-transition-new(root) { animation-name: slide-in; }
+  [data-slide="down"] { --from: 100%; --to: -100%; }
+  [data-slide="up"] { --from: -100%; --to: 100%; }
+
+  @keyframes slide-out { to { transform: translateY(var(--to)); } }
+  @keyframes slide-in { from { transform: translateY(var(--from)); } }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; transition: none !important; }
+}
+
+/* Narrow and portrait screens */
+
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  .channel:not(.intro, .contact) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    padding-top: calc(var(--pad) + 2.5rem);
+  }
+
+  .media { order: -1; }
+  .media figure, .track { max-height: 46svh; }
+  .arrow { top: calc(50% - 1.125rem); width: 2.25rem; height: 2.25rem; }
+  .arrow svg { width: 1.35rem; }
+  /* Keeps the touch area at 48px. */
+  .arrow::before { content: ""; position: absolute; inset: -6px; }
+  .arrow.prev { left: -.75rem; }
+  .arrow.next { right: -.75rem; }
+  .copy { align-self: start; max-width: 36rem; }
+  h2 { margin-bottom: .75rem; }
+  .frames { justify-content: flex-start; }
+  .frames { --x: .5rem; }
+  .frames button { font-size: 1rem; }
+  .more span { display: none; }
+  .osd.big span { scale: 2.4; }
+  .services { gap: 1rem; }
+  .services p { line-height: 1.35; }
+  .offers li { grid-template-columns: minmax(0, 1fr); gap: .15rem; padding: .55rem 0; }
+  .offers h3 { font-size: 1.5rem; }
+  .stack { order: 0; font-size: 1.125rem; line-height: 1.2; }
+  .contact { padding-top: calc(var(--pad) + 3rem); }
+  .contact h2 { font-size: min(19vw, 17svh); }
+  .contact-foot { grid-template-columns: minmax(0, 1fr); }
+  .contacts a { grid-template-columns: 5.5rem 1fr; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .wall { --far: .43; --gap: 5.75vw; }
+  .tile { height: 62.5vw; }
+  .tile.tall { display: block; }
+  .tile, .screen { --radius: 4vw; }
+  .tile span { font-size: 6vw; }
+  .column:first-child .tile span { left: auto; right: -6px; border-radius: 1.4vw 0 0 0; }
+  .name { font-size: 21vw; }
+  .name span { display: block; }
+  .intro-foot .lede { margin-bottom: .5rem; }
+  .now { display: none; }
+  .intro-foot { grid-template-columns: 1fr auto; align-items: center; gap: .25rem 1.25rem; }
+
+}
+
+/* Without the camera move the blue screen and the wall are two still pictures. */
+@media (prefers-reduced-motion: reduce) { .wall.far { --z: 1; } }
+
+/* Content may be taller than a very short screen, so snapping would trap it. */
+@media (max-height: 520px), (max-width: 820px) and (max-height: 820px) {
+  html { scroll-snap-type: none; }
+  .osd { top: .5rem; right: .5rem; padding: .3rem .45rem; border-radius: 6px; background: var(--chrome-bg); }
+  .osd.big span { scale: 1; }
+  .remote { left: 0; right: 0; bottom: 0; padding: .25rem calc(var(--pad) - .75rem) max(.25rem, env(safe-area-inset-bottom)); background: var(--chrome-bg); }
+}
