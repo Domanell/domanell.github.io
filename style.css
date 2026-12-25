@@ -537,15 +537,28 @@ h3 {
   .intro-foot .lede { margin-bottom: .5rem; }
   .now { display: none; }
   .intro-foot { grid-template-columns: 1fr auto; align-items: center; gap: .25rem 1.25rem; }
-
 }
 
 /* Without the camera move the blue screen and the wall are two still pictures. */
 @media (prefers-reduced-motion: reduce) { .wall.far { --z: 1; } }
 
-/* Content may be taller than a very short screen, so snapping would trap it. */
+/* A phone with visible browser bars: tighter text, so that a channel fits one screen. */
+@media (max-width: 820px) and (max-height: 820px) {
+  .channel:not(.intro, .contact) { gap: 1rem; padding-top: 2.75rem; }
+  .media figure, .track { max-height: 40svh; }
+  .copy, .services { font-size: 1rem; line-height: 1.4; }
+  .copy p + p { margin-top: .5rem; }
+  h2 { margin-bottom: .5rem; font-size: 2.25rem; }
+  .frames { margin-top: .25rem; }
+  .services.services { gap: .75rem; }
+  .offers li { padding: .25rem 0; }
+  .offers h3 { font-size: 1.25rem; }
+  .stack { font-size: 1rem; line-height: 1.15; }
+  .contact { padding-top: 2.75rem; }
+}
+
+/* On a short screen the content may pass under the number and the remote, so both get a background. */
 @media (max-height: 520px), (max-width: 820px) and (max-height: 820px) {
-  html { scroll-snap-type: none; }
   .osd { top: .5rem; right: .5rem; padding: .3rem .45rem; border-radius: 6px; background: var(--chrome-bg); }
   .osd.big span { scale: 1; }
   .remote { left: 0; right: 0; bottom: 0; padding: .25rem calc(var(--pad) - .75rem) max(.25rem, env(safe-area-inset-bottom)); background: var(--chrome-bg); }

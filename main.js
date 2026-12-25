@@ -263,7 +263,6 @@ let wheelFree = 0;
 
 addEventListener('wheel', (event) => {
   if (guide.open || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
-  if (getComputedStyle(document.documentElement).scrollSnapType === 'none') return;
   const now = performance.now();
   const size = Math.abs(event.deltaY);
   // The tail of a trackpad gesture only gets weaker; a mouse notch keeps its full size.
@@ -286,6 +285,38 @@ addEventListener('wheel', (event) => {
   wheelStart = now;
   // Going up enters a channel taller than the view from its lower edge.
   step(down ? 1 : -1, true);
+}, { passive: false });
+
+/* One swipe goes to the next stop. Native snapping alone lets a swipe rest halfway through the intro. */
+
+const SWIPE = 30;
+let touch = null;
+
+addEventListener('touchstart', (event) => {
+  const [{ clientX: x, clientY: y }] = event.touches;
+  touch = guide.open || event.touches.length > 1 || visualViewport?.scale > 1.01 ? null : { x, y, taken: false, done: false };
+}, { passive: true });
+
+addEventListener('touchmove', (event) => {
+  if (!touch) return;
+  const x = event.touches[0].clientX - touch.x;
+  const y = event.touches[0].clientY - touch.y;
+  const down = y < 0;
+  // The first move decides who scrolls: the browser ignores a cancel once its own scroll has begun.
+  if (!touch.taken) {
+    const box = channels[current].getBoundingClientRect();
+    const inside = current > 0 && (down ? box.bottom > innerHeight + 2 : box.top < -2);
+    const end = down ? current === channels.length - 1 : scrollY < 2;
+    if (!event.cancelable || Math.abs(x) >= Math.abs(y) || (goal === null && (inside || end))) {
+      touch = null;
+      return;
+    }
+    touch.taken = true;
+  }
+  event.preventDefault();
+  if (touch.done || Math.abs(y) < SWIPE) return;
+  touch.done = true;
+  if (goal === null) step(down ? 1 : -1, true);
 }, { passive: false });
 
 /* Guide */
