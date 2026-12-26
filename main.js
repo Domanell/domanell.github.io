@@ -158,6 +158,9 @@ function paintChrome() {
   }
 }
 
+/* The tracker is absent when it is blocked or not loaded yet */
+const track = (name, data) => window.umami?.track(name, data);
+
 function activate(index) {
   if (index === current) return;
   const first = current === -1;
@@ -425,6 +428,9 @@ document.addEventListener('click', (event) => {
   tune(index);
   channels[index].tabIndex = -1;
   channels[index].focus({ preventScroll: true });
+});
+document.addEventListener('click', (event) => {
+  if (event.target.closest('a[href="#contact"]')) track('Contact me');
 });
 addEventListener('hashchange', () => tune(channels.findIndex((c) => `#${c.id}` === location.hash)));
 document.addEventListener('visibilitychange', () => channels[current].querySelector('.media')?.sync(!document.hidden));
